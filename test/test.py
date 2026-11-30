@@ -52,6 +52,27 @@ def golden_16seg(val: int) -> int:
     return table.get(val & 0xF, 0x0000)
 
 
+def golden_alu(op: int, a_val: int, b_val: int) -> int:
+    """Golden reference for Mode 11 (2-Bit Basic Arithmetic Unit)."""
+    a = a_val & 0x3
+    b = b_val & 0x3
+    op = op & 0x3
+
+    if op == 0b00:  # SUM: [2:0] = A + B
+        return (a + b) & 0x07
+    elif op == 0b01:  # SUBTRACT: bit 2 = Borrow (A < B), [1:0] = (A - B) & 0x3
+        return (a - b) & 0x07
+    elif op == 0b10:  # MULTIPLY: [3:0] = 4-bit product (A * B)
+        return (a * b) & 0x0F
+    elif op == 0b11:  # DIVIDE: bit 7 = div_by_zero, [3:2] = rem, [1:0] = quot
+        if b == 0:
+            return 0x80
+        quot = (a // b) & 0x03
+        rem = (a % b) & 0x03
+        return (rem << 2) | quot
+    return 0x00
+
+
 @cocotb.test()
 async def test_project(dut):
     dut._log.info("Start")
@@ -122,30 +143,44 @@ async def test_project(dut):
             f"[FAIL] Mode 10 | Hex={idx:#x} | Expected={exp_16seg:016b}, "
             f"Got={uio_val:08b}_{uo_val:08b} (uio_oe={oe_val:08b})"
         )
-        dut._log.info(f"[PASS] Mode 10 | Hex={idx:#x} -> uio_out={uio_val:08b}, uo_out={uo_val:08b} (uio_oe={oe_val:#04x})")
+        dut._log.info(
+            f"[PASS] Mode 10 | Hex={idx:#x} -> uio_out={uio_val:08b}, uo_out={uo_val:08b} (uio_oe={oe_val:#04x})"
+        )
 
     # =========================================================================
-    # TEST 3: Mode 11 (2-Bit Full Adder, all 32 A/B/Cin combinations)
+    # TEST 3: Mode 11 (2-Bit Basic Arithmetic Unit, all 64 op/A/B combinations)
     # =========================================================================
-    dut._log.info("=== Testing Mode 11: 2-Bit Full Adder (All 32 Combinations) ===")
-    for cin_val in range(2):
+    dut._log.info("=== Testing Mode 11: 2-Bit Basic Arithmetic Unit (All 64 Combinations) ===")
+    op_names = ["SUM", "SUB", "MUL", "DIV"]
+    for op in range(4):
         for a_val in range(4):
             for b_val in range(4):
-                dut.ui_in.value = (cin_val << 6) | (b_val << 4) | (a_val << 2) | 0b11
-                exp_sum = a_val + b_val + cin_val
+                # ui_in[7:6]=B, ui_in[5:4]=A, ui_in[3:2]=OP, ui_in[1:0]=2'b11
+                dut.ui_in.value = (b_val << 6) | (a_val << 4) | (op << 2) | 0b11
+                exp_alu = golden_alu(op, a_val, b_val)
                 await ClockCycles(dut.clk, 1)
 
                 uo_val = int(dut.uo_out.value)
                 oe_val = int(dut.uio_oe.value)
-                assert uo_val == exp_sum and oe_val == 0x00, (
-                    f"[FAIL] Mode 11 | A={a_val} B={b_val} Cin={cin_val} | "
-                    f"Expected={exp_sum} ({exp_sum:03b}), Got={uo_val & 0x7:03b}"
+                assert uo_val == exp_alu and oe_val == 0x00, (
+                    f"[FAIL] Mode 11 ({op_names[op]}) | A={a_val} B={b_val} | "
+                    f"Expected={exp_alu:08b} ({exp_alu:#04x}), Got={uo_val:08b} ({uo_val:#04x})"
                 )
-                cout_bit = (uo_val >> 2) & 0x1
-                sum_bits = uo_val & 0x3
                 dut._log.info(
-                    f"[PASS] Mode 11 | A={a_val} + B={b_val} + Cin={cin_val} = {exp_sum} "
-                    f"(Cout={cout_bit}, Sum={sum_bits:02b})"
+                    f"[PASS] Mode 11 ({op_names[op]}) | A={a_val}, B={b_val} -> uo_out={uo_val:08b} ({uo_val:#04x})"
                 )
 
-    dut._log.info("ALL TESTS PASSED WITH 0 ERRORS!")
+    # =========================================================================
+    # TEST 4: Enable Gating Check (ena = 0 forces outputs & uio_oe low)
+    # =========================================================================
+    dut._log.info("=== Testing Enable Gating (ena = 0) ===")
+    dut.ena.value = 0
+    dut.ui_in.value = 0b0010_0010  # Mode 10 (16-segment)
+    await ClockCycles(dut.clk, 1)
+    assert int(dut.uo_out.value) == 0x00 and int(dut.uio_out.value) == 0x00 and int(dut.uio_oe.value) == 0x00, (
+        "[FAIL] Expected all outputs and uio_oe to be 0 when ena=0"
+    )
+    dut.ena.value = 1
+    await ClockCycles(dut.clk, 1)
+
+    dut._log.info("ALL 113 TEST VECTORS PASSED WITH 0 ERRORS!")
