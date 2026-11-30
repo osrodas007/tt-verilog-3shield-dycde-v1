@@ -28,7 +28,7 @@ module tb ();
 `endif
 
   // Replace tt_um_example with your module name:
-  tt_um_example user_project (
+  tb_tt_um_osrodas007_3shield_dycde_v1 (
 
       // Include power ports for the Gate Level test:
 `ifdef GL_TEST
