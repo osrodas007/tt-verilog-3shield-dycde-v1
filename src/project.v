@@ -7,7 +7,7 @@
  *   - 00: Idle / No shield selected
  *   - 01: Mode 1 - Common-Cathode 7-Segment Display Decoder (0-F)
  *   - 10: Mode 2 - Common-Cathode 16-Segment Display Decoder (0-F)
- *   - 11: Mode 3 - 2-Bit Full Adder (with optional Carry-In on ui_in[6])
+ *   - 11: Mode 3 - 2-Bit Basic Arithmetic Unit (SUM, SUB, MUL, DIV)
  */
 
 `default_nettype none
@@ -29,11 +29,11 @@ module tt_um_osrodas007_3shield_dycde_v1 (
     localparam [1:0] MODE_NONE   = 2'b00;
     localparam [1:0] MODE_7SEG   = 2'b01;
     localparam [1:0] MODE_16SEG  = 2'b10;
-    localparam [1:0] MODE_ADDER  = 2'b11;
+    localparam [1:0] MODE_ALU    = 2'b11;
 
     wire [1:0] mode_sel = ui_in[1:0];
 
-    // 3rd to 6th inputs of ui_in -> ui_in[5:2]
+    // 3rd to 6th inputs of ui_in -> ui_in[5:2] (used by Modes 1 & 2)
     wire [3:0] hex_num  = ui_in[5:2];
 
     // =========================================================================
@@ -82,22 +82,22 @@ module tt_um_osrodas007_3shield_dycde_v1 (
     always @(*) begin
         case (hex_num)
             //                         m_l_k_j_i_h_g2_g1  f_e_d2_d1_c_b_a2_a1
-            4'h0: seg16_cc = 16'b0_0_1_0_0_1_0__0__1_1_1__1__1_1_1__1; // 0 (outer loop + slash)
-            4'h1: seg16_cc = 16'b0_0_1_0_0_0_0__0__0_0_0__0__1_1_0__0; // 1 (b, c, k)
-            4'h2: seg16_cc = 16'b0_0_0_0_0_0_1__1__0_1_1__1__0_1_1__1; // 2 (a1,a2,b,g1,g2,e,d1,d2)
-            4'h3: seg16_cc = 16'b0_0_0_0_0_0_1__0__0_0_1__1__1_1_1__1; // 3 (a1,a2,b,c,d1,d2,g2)
-            4'h4: seg16_cc = 16'b0_0_0_0_0_0_1__1__1_0_0__0__1_1_0__0; // 4 (f,g1,g2,b,c)
-            4'h5: seg16_cc = 16'b0_0_0_0_0_0_1__1__1_0_1__1__1_0_1__1; // 5 (a1,a2,f,g1,g2,c,d1,d2)
-            4'h6: seg16_cc = 16'b0_0_0_0_0_0_1__1__1_1_1__1__1_0_1__1; // 6 (a1,a2,f,e,d1,d2,c,g1,g2)
-            4'h7: seg16_cc = 16'b0_0_0_0_0_0_0__0__0_0_0__0__1_1_1__1; // 7 (a1,a2,b,c)
-            4'h8: seg16_cc = 16'b0_0_0_0_0_0_1__1__1_1_1__1__1_1_1__1; // 8 (all outer + g1,g2)
-            4'h9: seg16_cc = 16'b0_0_0_0_0_0_1__1__1_0_1__1__1_1_1__1; // 9 (a1,a2,b,c,d1,d2,f,g1,g2)
-            4'hA: seg16_cc = 16'b0_0_0_0_0_0_1__1__1_1_0__0__1_1_1__1; // A (a1,a2,b,c,e,f,g1,g2)
-            4'hB: seg16_cc = 16'b0_1_0_1_0_0_1__0__0_0_1__1__1_1_1__1; // B (a1,a2,b,c,d1,d2,j,l,g2)
-            4'hC: seg16_cc = 16'b0_0_0_0_0_0_0__0__1_1_1__1__0_0_1__1; // C (a1,a2,f,e,d1,d2)
-            4'hD: seg16_cc = 16'b0_1_0_1_0_0_0__0__0_0_1__1__1_1_1__1; // D (a1,a2,b,c,d1,d2,j,l)
-            4'hE: seg16_cc = 16'b0_0_0_0_0_0_0__1__1_1_1__1__0_0_1__1; // E (a1,a2,f,e,d1,d2,g1)
-            4'hF: seg16_cc = 16'b0_0_0_0_0_0_0__1__1_1_0__0__0_0_1__1; // F (a1,a2,f,e,g1)
+            4'h0: seg16_cc = 16'b0_0_1_0_0_1_0__0__1_1_1__1__1_1_1__1; // 0
+            4'h1: seg16_cc = 16'b0_0_1_0_0_0_0__0__0_0_0__0__1_1_0__0; // 1
+            4'h2: seg16_cc = 16'b0_0_0_0_0_0_1__1__0_1_1__1__0_1_1__1; // 2
+            4'h3: seg16_cc = 16'b0_0_0_0_0_0_1__0__0_0_1__1__1_1_1__1; // 3
+            4'h4: seg16_cc = 16'b0_0_0_0_0_0_1__1__1_0_0__0__1_1_0__0; // 4
+            4'h5: seg16_cc = 16'b0_0_0_0_0_0_1__1__1_0_1__1__1_0_1__1; // 5
+            4'h6: seg16_cc = 16'b0_0_0_0_0_0_1__1__1_1_1__1__1_0_1__1; // 6
+            4'h7: seg16_cc = 16'b0_0_0_0_0_0_0__0__0_0_0__0__1_1_1__1; // 7
+            4'h8: seg16_cc = 16'b0_0_0_0_0_0_1__1__1_1_1__1__1_1_1__1; // 8
+            4'h9: seg16_cc = 16'b0_0_0_0_0_0_1__1__1_0_1__1__1_1_1__1; // 9
+            4'hA: seg16_cc = 16'b0_0_0_0_0_0_1__1__1_1_0__0__1_1_1__1; // A
+            4'hB: seg16_cc = 16'b0_1_0_1_0_0_1__0__0_0_1__1__1_1_1__1; // B
+            4'hC: seg16_cc = 16'b0_0_0_0_0_0_0__0__1_1_1__1__0_0_1__1; // C
+            4'hD: seg16_cc = 16'b0_1_0_1_0_0_0__0__0_0_1__1__1_1_1__1; // D
+            4'hE: seg16_cc = 16'b0_0_0_0_0_0_0__1__1_1_1__1__0_0_1__1; // E
+            4'hF: seg16_cc = 16'b0_0_0_0_0_0_0__1__1_1_0__0__0_0_1__1; // F
             default: seg16_cc = 16'h0000;
         endcase
     end
@@ -107,28 +107,58 @@ module tt_um_osrodas007_3shield_dycde_v1 (
     wire [7:0] mode2_uio_oe  = 8'b1111_1111;    // Enable uio[7:0] as outputs
 
     // =========================================================================
-    // MODE 3: 2-Bit Full Adder
-    //   - First 2-bit operand (A):  ui_in[3:2] (3rd and 4th inputs)
-    //   - Second 2-bit operand (B): ui_in[5:4] (5th and 6th inputs)
-    //   - Carry-In (Cin):           ui_in[6]   (7th input, 0 when unused)
-    //   - Output (uo_out):
-    //       uo_out[1:0] = 2-bit Sum (S[1:0])
-    //       uo_out[2]   = Carry-Out (Cout)
-    //       uo_out[7:3] = 5'b00000
+    // MODE 3: 2-Bit Basic Arithmetic Unit
+    //   - Operation Select (alu_op): ui_in[3:2] (3rd and 4th inputs)
+    //       2'b00: SUM      -> uo_out[2:0] = A + B (3-bit unsigned sum)
+    //       2'b01: SUBTRACT -> uo_out[1:0] = A - B (2-bit), uo_out[2] = Borrow (A < B)
+    //       2'b10: MULTIPLY -> uo_out[3:0] = A * B (4-bit product)
+    //       2'b11: DIVIDE   -> uo_out[1:0] = A / B (Quotient), uo_out[3:2] = A % B (Remainder),
+    //                          uo_out[7]   = Divide-by-zero error flag (1 when B == 0)
+    //   - Operand A (alu_a): ui_in[5:4] (5th and 6th inputs)
+    //   - Operand B (alu_b): ui_in[7:6] (7th and 8th inputs)
     // =========================================================================
-    wire [1:0] adder_a   = ui_in[3:2];
-    wire [1:0] adder_b   = ui_in[5:4];
-    wire       adder_cin = ui_in[6];
+    localparam [1:0] OP_SUM = 2'b00;
+    localparam [1:0] OP_SUB = 2'b01;
+    localparam [1:0] OP_MUL = 2'b10;
+    localparam [1:0] OP_DIV = 2'b11;
 
-    // Bit 0 Full Adder
-    wire sum0  = adder_a[0] ^ adder_b[0] ^ adder_cin;
-    wire c1    = (adder_a[0] & adder_b[0]) | (adder_cin & (adder_a[0] ^ adder_b[0]));
+    wire [1:0] alu_op = ui_in[3:2];
+    wire [1:0] alu_a  = ui_in[5:4];
+    wire [1:0] alu_b  = ui_in[7:6];
 
-    // Bit 1 Full Adder
-    wire sum1  = adder_a[1] ^ adder_b[1] ^ c1;
-    wire cout  = (adder_a[1] & adder_b[1]) | (c1 & (adder_a[1] ^ adder_b[1]));
+    // Arithmetic sub-results
+    wire [2:0] sum_res = {1'b0, alu_a} + {1'b0, alu_b};
+    wire [2:0] sub_res = {1'b0, alu_a} - {1'b0, alu_b}; // sub_res[2] is Borrow, sub_res[1:0] is Diff
+    wire [3:0] mul_res = alu_a * alu_b;
 
-    wire [7:0] mode3_uo_out  = {5'b00000, cout, sum1, sum0};
+    reg [1:0] div_quot;
+    reg [1:0] div_rem;
+    reg       div_err;
+
+    always @(*) begin
+        if (alu_b == 2'b00) begin
+            div_quot = 2'b00;
+            div_rem  = 2'b00;
+            div_err  = 1'b1; // Divide by zero flag
+        end else begin
+            div_quot = alu_a / alu_b;
+            div_rem  = alu_a % alu_b;
+            div_err  = 1'b0;
+        end
+    end
+
+    reg [7:0] mode3_uo_out;
+
+    always @(*) begin
+        case (alu_op)
+            OP_SUM:  mode3_uo_out = {5'b00000, sum_res};
+            OP_SUB:  mode3_uo_out = {5'b00000, sub_res};
+            OP_MUL:  mode3_uo_out = {4'b0000,  mul_res};
+            OP_DIV:  mode3_uo_out = {div_err, 3'b000, div_rem, div_quot};
+            default: mode3_uo_out = 8'b0000_0000;
+        endcase
+    end
+
     wire [7:0] mode3_uio_out = 8'b0000_0000;
     wire [7:0] mode3_uio_oe  = 8'b0000_0000;
 
@@ -161,7 +191,7 @@ module tt_um_osrodas007_3shield_dycde_v1 (
                     uio_out_mux = mode2_uio_out;
                     uio_oe_mux  = mode2_uio_oe;
                 end
-                MODE_ADDER: begin
+                MODE_ALU: begin
                     uo_out_mux  = mode3_uo_out;
                     uio_out_mux = mode3_uio_out;
                     uio_oe_mux  = mode3_uio_oe;
@@ -180,6 +210,6 @@ module tt_um_osrodas007_3shield_dycde_v1 (
     assign uio_oe  = uio_oe_mux;
 
     // Tie off unused inputs cleanly for OpenLane/LibreLane lint compliance
-    wire _unused = &{1'b0, ui_in[7], uio_in, clk, rst_n, 1'b0};
+    wire _unused = &{1'b0, uio_in, clk, rst_n, 1'b0};
 
 endmodule
